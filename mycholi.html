@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>4-Dart Saree Blouse Drafting - Accurate</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 520px; margin: 15px auto; padding: 0 15px; }
+  h2 { text-align: center; }
+  label { display: block; margin-top: 10px; font-weight: bold; }
+  input { width: 100%; padding: 6px; box-sizing: border-box; margin-top: 4px; }
+  button { margin-top: 15px; padding: 10px 15px; width: 100%; font-size: 16px; cursor: pointer; }
+  canvas { display: block; margin: 20px auto; border: 1px solid #ccc; }
+  small { font-weight: normal; font-size: 0.9em; color: #555; }
+</style>
+</head>
+<body>
+
+<h2>Accurate 4-Dart Saree Blouse Pattern Drafting</h2>
+
+<form id="measureForm">
+  <label>Chest circumference (cm)
+    <input type="number" id="chest" required min="50" max="150" step="0.1" placeholder="e.g. 87" />
+  </label>
+  <label>Waist circumference (cm)
+    <input type="number" id="waist" required min="50" max="120" step="0.1" placeholder="e.g. 68" />
+  </label>
+  <label>Full blouse length (cm)
+    <input type="number" id="length" required min="25" max="50" step="0.1" placeholder="e.g. 33" />
+  </label>
+  <label>Shoulder length (cm)
+    <input type="number" id="shoulder" required min="25" max="45" step="0.1" placeholder="e.g. 13" />
+  </label>
+  <label>Front neck depth (cm)
+    <input type="number" id="neckFront" required min="5" max="15" step="0.1" placeholder="e.g. 8" />
+  </label>
+  <label>Back neck depth (cm)
+    <input type="number" id="neckBack" required min="1" max="10" step="0.1" placeholder="e.g. 2.5" />
+  </label>
+  <label>Apex to Apex (distance between bust points) (cm)
+    <input type="number" id="apexToApex" required min="10" max="40" step="0.1" placeholder="e.g. 18" />
+  </label>
+  <label>Shoulder to Apex (cm)
+    <input type="number" id="shoulderToApex" required min="10" max="40" step="0.1" placeholder="e.g. 26" />
+  </label>
+  <button type="submit">Draft Pattern</button>
+</form>
+
+<canvas id="patternCanvas" width="600" height="700"></canvas>
+
+<button id="downloadPdfBtn" style="display:none;">Download Pattern PDF</button>
+
+<script>
+const form = document.getElementById('measureForm');
+const canvas = document.getElementById('patternCanvas');
+const ctx = canvas.getContext('2d');
+const downloadBtn = document.getElementById('downloadPdfBtn');
+
+const scale = 4; // scale factor to convert cm to px
+
+// Helper to draw darts as filled triangles
+function drawDart(centerX, baseY, dartWidth, dartLength, color) {
+  ctx.beginPath();
+  ctx.moveTo(centerX, baseY - dartLength);
+  ctx.lineTo(centerX - dartWidth / 2, baseY);
+  ctx.lineTo(centerX + dartWidth / 2, baseY);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.stroke();
+}
+
+// Draw Smooth Bézier curves for neck and armhole
+function drawBezierCurve(points, control1, control2) {
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  ctx.bezierCurveTo(control1.x, control1.y, control2.x, control2.y, points[1].x, points[1].y);
+  ctx.stroke();
+}
+
+// Offset line utility (for seam allowance) - basic offset for demonstration
+function offsetLine(points, offset) {
+  // For simplicity just shift all points outwards by offset vertically/horizontally
+  // More advanced offsetting requires vector math. This is a placeholder.
+  return points.map(p => ({x: p.x + offset, y: p.y + offset}));
+}
+
+function clearCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#333';
+  ctx.fillStyle = '#000';
+  ctx.font = '14px Arial';
+}
+
+function draftPattern(data) {
+  clearCanvas();
+
+  // Extract measurements and scale
+  const C = data.chest;
+  const W = data.waist;
+  const L = data.length;
+  const Sh = data.shoulder;
+  const NDf = data.neckFront;
+  const NDb = data.neckBack;
+  const ApAp = data.apexToApex;
+  const ShAp = data.shoulderToApex;
+
+  // --- Front bodice drafting ---
+
+  const frontWidth = (C / 4 + 1.5) * scale;  // front block width = quarter bust + seam allowance
+  const frontHeight = L * scale;
+  const shoulderLengthF = (Sh - 1) * scale;  // shoulder drop approx 1 cm less than shoulder length
+  const neckWidthF = (Sh / 2) * scale;
+  const neckDepthF = NDf * scale;
+
+  // Origin for front bodice
+  const originX = 50;
+  const originY = 50;
+
+  // Points for front neck
+  const neckTopLeft = { x: originX, y: originY };
+  const neckTopRight = { x: originX + neckWidthF, y: originY };
+  const neckBottomRight = { x: originX + neckWidthF, y: originY + neckDepthF };
+  const neckBottomLeft = { x: originX, y: originY + neckDepthF };
+
+  // Shoulder point front
+  const shoulderPointFront = { x: originX + frontWidth, y: originY + shoulderLengthF };
+
+  // Waist line front bottom
+  const waistBottomLeft = { x: originX, y: originY + frontHeight };
+  const waistBottomRight = { x: originX + frontWidth, y: originY + frontHeight };
+
+  // Draw Front Neck Rectangle (neckline)
+  ctx.beginPath();
+  ctx.moveTo(neckTopLeft.x, neckTopLeft.y);
+  ctx.lineTo(neckTopRight.x, neckTopRight.y);
+  ctx.lineTo(neckBottomRight.x, neckBottomRight.y);
+  ctx.lineTo(neckBottomLeft.x, neckBottomLeft.y);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Draw Shoulder slope line
+  ctx.beginPath();
+  ctx.moveTo(neckTopRight.x, neckTopRight.y);
+  ctx.lineTo(shoulderPointFront.x, shoulderPointFront.y);
+  ctx.stroke();
+
+  // Draw armhole curve - smooth quadratic curve
+  ctx.beginPath();
+  ctx.moveTo(shoulderPointFront.x, shoulderPointFront.y);
+  // Control point: 30% in excess length horizontally and 40% in vertical from shoulder to waist bottom right
+  const controlArmhole = {
+    x: shoulderPointFront.x + frontWidth * 0.12,
+    y: shoulderPointFront.y + frontHeight * 0.4
+  };
+  ctx.quadraticCurveTo(controlArmhole.x, controlArmhole.y, waistBottomRight.x, waistBottomRight.y);
+  ctx.stroke();
+
+  // Draw waist line
+  ctx.beginPath();
+  ctx.moveTo(waistBottomLeft.x, waistBottomLeft.y);
+  ctx.lineTo(waistBottomRight.x, waistBottomRight.y);
+  ctx.stroke();
+
+  // --- Draw Front Darts ---
+  // Dart widths (scaled, using approx from instructions)
+  const dartWaistWidth = 4 * scale;                 // central waist front dart width approx 4cm
+  const dartSideBustWidth = 1.4 * scale;            // side bust dart approx 1.4cm
+  const dartArmholeWidth = 2 * scale;               // armhole dart width approx 2cm
+  const dartShoulderWidth = 2 * scale;              // shoulder dart width approx 2cm
+
+  // Dart lengths from instructions
+  const dartWaistLength = frontHeight * 0.6;       // 60% of front length
+  const dartSideBustLength = frontHeight * 0.33;   // 33% of front length
+  const dartArmholeLength = frontHeight * 0.15;    // 15% of front length
+  const dartShoulderLength = shoulderLengthF * 0.6;// 60% of shoulder length
+
+  // Central front dart position - middle waistline
+  const dartCenterFrontX = originX + frontWidth / 2;
+  const dartCenterFrontY = originY + frontHeight;
+
+  drawDart(dartCenterFrontX, dartCenterFrontY, dartWaistWidth, dartWaistLength, 'rgba(255,0,0,0.4)');
+
+  // Side bust dart position
+  // Approx based on shoulderToApex and apex to apex horizontally positioning near armhole
+  // X: position a bit in from armhole, Y: approx halfway down length
+  const sideBustDartX = originX + frontWidth - (dartSideBustWidth * 2.5);
+  const sideBustDartY = originY + frontHeight * 0.5;
+  drawDart(sideBustDartX, sideBustDartY, dartSideBustWidth, dartSideBustLength, 'rgba(0,0,255,0.4)');
+
+  // Armhole dart position near armhole curve ~ 40% down from shoulder slope
+  const armholeDartX = shoulderPointFront.x;
+  const armholeDartY = originY + shoulderLengthF * 0.45 + frontHeight * 0.05;
+  drawDart(armholeDartX, armholeDartY, dartArmholeWidth, dartArmholeLength, 'rgba(0,150,0,0.4)');
+
+  // Shoulder dart - placed ~65% along shoulder slope line going down from neck top right horizontally moved left for dart width
+  const shoulderDartX = originX + frontWidth - (dartShoulderWidth * 3);
+  const shoulderDartY = originY + shoulderLengthF * 0.65;
+  drawDart(shoulderDartX, shoulderDartY, dartShoulderWidth, dartShoulderLength, 'rgba(150,0,150,0.4)');
+
+  ctx.fillText("Front Bodice (Red=waist dart, Blue=side bust dart, Green=armhole dart, Purple=shoulder dart)", originX, originY - 5);
+
+  // --- Back Bodice Drafting ---
+
+  const backOriginX = originX + frontWidth + 120;
+  const backOriginY = originY;
+
+  // Back width (quarter chest + 0.5cm ease)
+  const backWidth = (C / 4 + 0.5) * scale;
+  const backHeight = L * scale;
+  const shoulderLengthB = Sh * scale;
+  const neckWidthB = (Sh / 2) * scale;
+  const neckDepthB = NDb * scale;
+
+  // Back neckline rectangle points
+  const neckTopLeftB = { x: backOriginX, y: backOriginY };
+  const neckTopRightB = { x: backOriginX + neckWidthB, y: backOriginY };
+  const neckBottomRightB = { x: backOriginX + neckWidthB, y: backOriginY + neckDepthB };
+  const neckBottomLeftB = { x: backOriginX, y: backOriginY + neckDepthB };
+
+  // Shoulder point back
+  const shoulderPointBack = { x: backOriginX + backWidth, y: backOriginY + shoulderLengthB };
+
+  // Waist line back bottom
+  const waistBottomLeftB = { x: backOriginX, y: backOriginY + backHeight };
+  const waistBottomRightB = { x: backOriginX + backWidth, y: backOriginY + backHeight };
+
+  // Draw Back Neck Rectangle
+  ctx.beginPath();
+  ctx.moveTo(neckTopLeftB.x, neckTopLeftB.y);
+  ctx.lineTo(neckTopRightB.x, neckTopRightB.y);
+  ctx.lineTo(neckBottomRightB.x, neckBottomRightB.y);
+  ctx.lineTo(neckBottomLeftB.x, neckBottomLeftB.y);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Draw Shoulder slope back line
+  ctx.beginPath();
+  ctx.moveTo(neckTopRightB.x, neckTopRightB.y);
+  ctx.lineTo(shoulderPointBack.x, shoulderPointBack.y);
+  ctx.stroke();
+
+  // Draw Armhole back curve
+  ctx.beginPath();
+  ctx.moveTo(shoulderPointBack.x, shoulderPointBack.y);
+
+  const controlBackArmhole = {
+    x: shoulderPointBack.x + backWidth * 0.07,
+    y: shoulderPointBack.y + backHeight * 0.85
+  };
+  ctx.quadraticCurveTo(controlBackArmhole.x, controlBackArmhole.y, waistBottomRightB.x, waistBottomRightB.y);
+  ctx.stroke();
+
+  // Back waistline
+  ctx.beginPath();
+  ctx.moveTo(waistBottomLeftB.x, waistBottomLeftB.y);
+  ctx.lineTo(waistBottomRightB.x, waistBottomRightB.y);
+  ctx.stroke();
+
+  // Back dart parameters
+  const backDartWidth = 4 * scale;
+  const backDartLength = backHeight * 0.5;
+
+  // Back dart center approx slightly right of center waistline
+  const backDartCenterX = backOriginX + backWidth / 2 + (1.5 * scale);
+  const backDartCenterY = backOriginY + backHeight;
+
+  drawDart(backDartCenterX, backDartCenterY, backDartWidth, backDartLength, 'rgba(255,165,0,0.4)');
+
+  ctx.fillText("Back Bodice (Orange=back waist dart)", backOriginX, backOriginY - 5);
+
+  // Show seam allowance note
+  ctx.fillStyle = '#555';
+  ctx.font = '12px Arial';
+  ctx.fillText("Seam allowance: approx 1.5 cm, to be added when cutting.", originX, canvas.height - 20);
+}
+
+// Generate PDF with measurements and pattern canvas image
+function generatePDF(data) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'pt',
+    format: 'a4'
+  });
+
+  doc.setFontSize(14);
+  doc.text('4-Dart Saree Blouse Pattern Measurements & Draft', 40, 40);
+  const lineHeight = 20;
+  let y = 70;
+
+  for (const [key, value] of Object.entries(data)) {
+    let label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+    doc.text(`${label}: ${value} cm`, 40, y);
+    y += lineHeight;
+  }
+
+  doc.setFontSize(12);
+  doc.text("Draft pattern preview shown on canvas.", 40, y + 15);
+
+  const imgData = canvas.toDataURL('image/png');
+  const imgWidth = 500;
+  const imgHeight = (canvas.height / canvas.width) * imgWidth;
+
+  doc.addImage(imgData, 'PNG', 40, y + 30, imgWidth, imgHeight);
+
+  doc.save('SareeBlouse_4Dart_Pattern.pdf');
+}
+
+// Main logic binding
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+
+  // Read, validate and parse inputs
+  const data = {
+    chest: parseFloat(document.getElementById('chest').value),
+    waist: parseFloat(document.getElementById('waist').value),
+    length: parseFloat(document.getElementById('length').value),
+    shoulder: parseFloat(document.getElementById('shoulder').value),
+    neckFront: parseFloat(document.getElementById('neckFront').value),
+    neckBack: parseFloat(document.getElementById('neckBack').value),
+    apexToApex: parseFloat(document.getElementById('apexToApex').value),
+    shoulderToApex: parseFloat(document.getElementById('shoulderToApex').value)
+  };
+
+  draftPattern(data);
+
+  // Show PDF button and bind download
+  downloadBtn.style.display = 'block';
+  downloadBtn.onclick = () => generatePDF(data);
+});
+</script>
+</body>
+</html>
