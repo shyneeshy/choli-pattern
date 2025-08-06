@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>4-Dart Choli Pattern Drafting</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 420px; margin: 20px auto; padding: 0 15px; }
+  h2 { text-align: center; }
+  label { display: block; margin-top: 10px; font-weight: bold; }
+  input { width: 100%; padding: 6px; box-sizing: border-box; margin-top: 4px; }
+  canvas { margin-top: 20px; border: 1px solid #ccc; display: block; margin-left: auto; margin-right: auto; }
+  button { margin-top: 15px; padding: 10px 15px; display: block; width: 100%; font-size: 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h2>Enter Measurements for 4-Dart Choli Pattern</h2>
+
+<form id="measureForm">
+  <label>Bust circumference (cm)
+    <input type="number" id="bust" required min="50" max="150" step="0.1" placeholder="e.g. 92" />
+  </label>
+  <label>Waist circumference (cm)
+    <input type="number" id="waist" required min="50" max="120" step="0.1" placeholder="e.g. 72" />
+  </label>
+  <label>Shoulder width (cm)
+    <input type="number" id="shoulder" required min="25" max="50" step="0.1" placeholder="e.g. 37" />
+  </label>
+  <label>Armhole depth (cm)
+    <input type="number" id="armhole" required min="15" max="30" step="0.1" placeholder="e.g. 18" />
+  </label>
+  <label>Blouse length (cm)
+    <input type="number" id="length" required min="25" max="50" step="0.1" placeholder="e.g. 38" />
+  </label>
+  <label>Shoulder to bust apex (cm)
+    <input type="number" id="shoulderToApex" required min="15" max="35" step="0.1" placeholder="e.g. 26" />
+  </label>
+  <label>Apex-to-apex (cm)
+    <input type="number" id="apexToApex" required min="10" max="35" step="0.1" placeholder="e.g. 18" />
+  </label>
+  <label>Front neck depth (cm)
+    <input type="number" id="neckFront" required min="5" max="15" step="0.1" placeholder="e.g. 8" />
+  </label>
+  <label>Back neck depth (cm)
+    <input type="number" id="neckBack" required min="1" max="8" step="0.1" placeholder="e.g. 2.5" />
+  </label>
+  <button type="submit">Draft Pattern & Show Preview</button>
+</form>
+
+<canvas id="patternCanvas" width="360" height="400"></canvas>
+
+<button id="downloadPdfBtn" style="display:none;">Download Pattern PDF</button>
+
+<script>
+const form = document.getElementById('measureForm');
+const canvas = document.getElementById('patternCanvas');
+const ctx = canvas.getContext('2d');
+const downloadBtn = document.getElementById('downloadPdfBtn');
+
+function clearCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+// Scale factor to fit pattern nicely on canvas
+const scale = 3;
+
+function drawPattern(data) {
+  clearCanvas();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#333';
+  ctx.font = '12px Arial';
+
+  // Calculation for drawing units based on input measurements
+  const bust4 = data.bust / 4 * scale;
+  const waist4 = data.waist / 4 * scale;
+  const shoulder = data.shoulder * scale * 0.7;
+  const armhole = data.armhole * scale * 0.7;
+  const length = data.length * scale * 0.8;
+
+  // Origin point for the pattern on canvas
+  const startX = 50;
+  const startY = 50;
+
+  // Draw bodice rectangle outline (front bodice block)
+  ctx.strokeRect(startX, startY, bust4 + 40, length);
+
+  // Draw neckline (front neck depth and slope)
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(startX + (data.neckFront * scale), startY);
+  ctx.lineTo(startX + (data.neckFront * scale), startY + (data.neckFront * scale));
+  ctx.stroke();
+
+  // Draw shoulder slope line
+  ctx.beginPath();
+  ctx.moveTo(startX + (data.neckFront * scale), startY);
+  ctx.lineTo(startX + bust4 + 40, startY + shoulder);
+  ctx.stroke();
+
+  // Draw a simplified armhole curve
+  ctx.beginPath();
+  ctx.moveTo(startX + bust4 + 40, startY + shoulder);
+  ctx.quadraticCurveTo(
+    startX + bust4 + 70,
+    startY + armhole / 1.2,
+    startX + bust4 + 40,
+    startY + armhole + 20
+  );
+  ctx.stroke();
+
+  // Draw waist line
+  ctx.beginPath();
+  ctx.moveTo(startX, startY + length);
+  ctx.lineTo(startX + bust4 + 40, startY + length);
+  ctx.stroke();
+
+  // Draw darts as translucent colored triangles
+
+  // 1. Central front waist dart
+  const dartWidth = 12;
+  const dartHeight = 60;
+  const dartX = startX + (bust4 + 40) / 2;
+  const dartY = startY + length - dartHeight;
+
+  ctx.beginPath();
+  ctx.moveTo(dartX, dartY);
+  ctx.lineTo(dartX - dartWidth, startY + length);
+  ctx.lineTo(dartX + dartWidth, startY + length);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(200, 0, 0, 0.4)';
+  ctx.fill();
+  ctx.stroke();
+
+  // 2. Side bust dart
+  const sideDartX = startX + bust4 + 30;
+  const sideDartY = startY + length / 2;
+  ctx.beginPath();
+  ctx.moveTo(sideDartX, sideDartY);
+  ctx.lineTo(sideDartX - dartWidth, sideDartY + dartHeight / 1.5);
+  ctx.lineTo(sideDartX + dartWidth / 2, sideDartY + dartHeight / 1.3);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0, 0, 200, 0.4)';
+  ctx.fill();
+  ctx.stroke();
+
+  // 3. Armhole dart
+  const armDartX = startX + bust4 + 40;
+  const armDartY = startY + armhole / 2;
+  ctx.beginPath();
+  ctx.moveTo(armDartX, armDartY);
+  ctx.lineTo(armDartX - dartWidth / 2, armDartY + dartHeight / 3);
+  ctx.lineTo(armDartX + dartWidth / 2, armDartY + dartHeight / 3);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0, 150, 0, 0.4)';
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. Shoulder dart
+  const shoulderDartX = startX + bust4 + 10;
+  const shoulderDartY = startY + shoulder / 2;
+  ctx.beginPath();
+  ctx.moveTo(shoulderDartX, shoulderDartY);
+  ctx.lineTo(shoulderDartX - dartWidth / 2, shoulderDartY + dartHeight / 3);
+  ctx.lineTo(shoulderDartX + dartWidth / 2, shoulderDartY + dartHeight / 3);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(150, 0, 150, 0.4)';
+  ctx.fill();
+  ctx.stroke();
+
+  // Add labels
+  ctx.fillStyle = '#000';
+  ctx.fillText("Front Bodice Outline", startX + 10, startY + 20);
+  ctx.fillText("Darts are shaded in color", startX + 10, startY + 40);
+}
+
+function generatePDF(data) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'pt',
+    format: 'a4'
+  });
+
+  doc.setFontSize(14);
+  doc.text('4-Dart Choli Pattern Measurements & Draft', 40, 40);
+  const lineHeight = 22;
+  let y = 70;
+
+  for (const [key, value] of Object.entries(data)) {
+    const text = `${key.replace(/([A-Z])/g, ' $1')}: ${value} cm`;
+    doc.text(text, 40, y);
+    y += lineHeight;
+  }
+
+  // Add a small note
+  doc.setFontSize(12);
+  doc.text("Pattern Sketch Preview shown on web page canvas.", 40, y + 20);
+
+  // Add the canvas drawing as an image to the PDF
+  const imgData = canvas.toDataURL('image/png');
+  doc.addImage(imgData, 'PNG', 40, y + 40, 500, 300);
+
+  doc.save('choli_4dart_pattern_measurements.pdf');
+}
+
+form.addEventListener('submit', function(e) {
+  e.preventDefault();
+
+  const data = {
+    bust: parseFloat(document.getElementById('bust').value),
+    waist: parseFloat(document.getElementById('waist').value),
+    shoulder: parseFloat(document.getElementById('shoulder').value),
+    armhole: parseFloat(document.getElementById('armhole').value),
+    length: parseFloat(document.getElementById('length').value),
+    shoulderToApex: parseFloat(document.getElementById('shoulderToApex').value),
+    apexToApex: parseFloat(document.getElementById('apexToApex').value),
+    neckFront: parseFloat(document.getElementById('neckFront').value),
+    neckBack: parseFloat(document.getElementById('neckBack').value)
+  };
+
+  drawPattern(data);
+
+  downloadBtn.style.display = 'inline-block';
+  downloadBtn.onclick = () => generatePDF(data);
+});
+</script>
+
+</body>
+</html>
